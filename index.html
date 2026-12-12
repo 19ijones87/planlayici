@@ -5,6 +5,15 @@ var LS="pl.";
 var BY="uygulama";
 function lsGet(k){try{return localStorage.getItem(LS+k)}catch(e){return null}}
 function lsSet(k,v){try{if(v==null)localStorage.removeItem(LS+k);else localStorage.setItem(LS+k,v)}catch(e){}}
+(function(){
+  var L="#F2F2F7",D="#0B0B0F";
+  function meta(media,c){var m=document.createElement("meta");m.name="theme-color";if(media)m.media=media;m.content=c;document.head.appendChild(m);return m}
+  var h=location.hash;
+  if(h==="#acik-tema"){lsSet("theme","light");try{history.replaceState(null,"",location.pathname)}catch(e){}}
+  if(h==="#sistem-tema"){lsSet("theme",null);try{history.replaceState(null,"",location.pathname)}catch(e){}}
+  if(lsGet("theme")==="light"){document.documentElement.setAttribute("data-theme","light");meta(null,L)}
+  else{meta("(prefers-color-scheme: light)",L);meta("(prefers-color-scheme: dark)",D)}
+})();
 if(location.hash==="#cikis"){lsSet("sess",null);try{history.replaceState(null,"",location.pathname)}catch(e){}}
 function sess(){try{return JSON.parse(lsGet("sess")||"null")}catch(e){return null}}
 function keepSess(b){var s={a:b.access_token,r:b.refresh_token,x:b.expires_at||Math.floor(Date.now()/1000)+(b.expires_in||3600)};lsSet("sess",JSON.stringify(s));return s}
@@ -271,6 +280,36 @@ function importPanel(){
 window.addEventListener("hashchange",importPanel);
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",importPanel);else setTimeout(importPanel,0);
 if("serviceWorker" in navigator&&location.protocol==="https:"){try{navigator.serviceWorker.register("sw.js")}catch(e){}}
+var VER="2026-12-13a";
+function syncBtn(){
+  if(document.getElementById("pl-sync"))return;
+  var sb=document.getElementById("searchBtn");
+  var b=document.createElement("button");b.id="pl-sync";b.type="button";b.setAttribute("aria-label","Eşitle ve güncelle");
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';
+  if(sb){b.className=sb.className}else{b.style.cssText="position:fixed;right:max(10px,env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));z-index:20;width:40px;height:40px;border-radius:50%;border:1px solid rgba(127,127,127,.35);background:rgba(127,127,127,.16);color:inherit;display:flex;align-items:center;justify-content:center;padding:9px;cursor:pointer"}
+  var msg=null,busy=false;
+  function say(t,ms){if(!msg){msg=document.createElement("div");msg.style.cssText="position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top,0px));z-index:9999;white-space:nowrap;background:#1f2328;color:#fff;border-radius:999px;padding:6px 12px;font:600 12px/1.3 -apple-system,BlinkMacSystemFont,sans-serif;opacity:.92;pointer-events:none";document.body.appendChild(msg)}msg.textContent=t;clearTimeout(msg.t);if(ms)msg.t=setTimeout(function(){if(msg){msg.remove();msg=null}},ms)}
+  b.onclick=function(){
+    if(busy)return;busy=true;b.style.transition="transform .8s linear";b.style.transform="rotate(360deg)";
+    if(!navigator.onLine){say("Çevrim dışı · kayıtlar telefonda bekliyor",3000);busy=false;b.style.transform="";return}
+    say("Eşitleniyor…");
+    getDb().then(function(){return send()}).then(function(){return loadAll()}).then(function(){
+      return fetch("index.html?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var VER="([^"]+)"/);return m?m[1]:VER},function(){return VER});
+    }).then(function(v){
+      if(v!==VER){
+        say("Yeni sürüm yükleniyor…");
+        var r=("serviceWorker" in navigator)?navigator.serviceWorker.getRegistration().then(function(g){return g&&g.update()}).then(null,function(){}):Promise.resolve();
+        var c=window.caches?caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(null,function(){}):Promise.resolve();
+        Promise.all([r,c]).then(function(){location.reload()});
+      }else{say("Eşitlendi · uygulama güncel",2500);busy=false;b.style.transition="";b.style.transform=""}
+    },function(e){
+      if(e&&e.code==="login")showLogin();
+      say("Eşitlenemedi: "+(e&&e.message||"bağlantı"),3500);busy=false;b.style.transition="";b.style.transform="";
+    });
+  };
+  if(sb)sb.parentNode.insertBefore(b,sb);else document.body.appendChild(b);
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",syncBtn);else setTimeout(syncBtn,0);
 window.__plSync={cache:cache,poll:poll,outbox:function(){return outbox.slice()},count:function(){return Object.keys(cache).length}};
 })();
 </script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
