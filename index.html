@@ -11,8 +11,13 @@ function lsSet(k,v){try{if(v==null)localStorage.removeItem(LS+k);else localStora
   var h=location.hash;
   if(h==="#acik-tema"){lsSet("theme","light");try{history.replaceState(null,"",location.pathname)}catch(e){}}
   if(h==="#sistem-tema"){lsSet("theme",null);try{history.replaceState(null,"",location.pathname)}catch(e){}}
-  if(lsGet("theme")==="light"){document.documentElement.setAttribute("data-theme","light");meta(null,L)}
-  else{meta("(prefers-color-scheme: light)",L);meta("(prefers-color-scheme: dark)",D)}
+  function apply(v){
+    Array.prototype.slice.call(document.querySelectorAll('meta[name="theme-color"]')).forEach(function(m){m.remove()});
+    if(v==="light"||v==="dark"){document.documentElement.setAttribute("data-theme",v);meta(null,v==="light"?L:D)}
+    else{document.documentElement.removeAttribute("data-theme");meta("(prefers-color-scheme: light)",L);meta("(prefers-color-scheme: dark)",D)}
+  }
+  window.plTheme=function(v){if(v===undefined)return lsGet("theme")||"auto";lsSet("theme",v==="light"||v==="dark"?v:null);apply(lsGet("theme"))};
+  apply(lsGet("theme"));
 })();
 if(location.hash==="#cikis"){lsSet("sess",null);try{history.replaceState(null,"",location.pathname)}catch(e){}}
 function sess(){try{return JSON.parse(lsGet("sess")||"null")}catch(e){return null}}
@@ -280,7 +285,7 @@ function importPanel(){
 window.addEventListener("hashchange",importPanel);
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",importPanel);else setTimeout(importPanel,0);
 if("serviceWorker" in navigator&&location.protocol==="https:"){try{navigator.serviceWorker.register("sw.js")}catch(e){}}
-var VER="2026-12-13h";
+var VER="2026-12-13k";
 function syncBtn(){
   if(document.getElementById("pl-sync"))return;
   var sb=document.getElementById("searchBtn");
@@ -1500,6 +1505,15 @@ li.task.kdl .count:not(.dur){background:var(--kc);color:var(--surface)}
 .bnav{box-shadow:0 -1px 0 var(--line)}
 .motto::after,.dmotto::after{opacity:.25}
 .kmc,.kmn{box-shadow:var(--shadow)}
+.cnt .cdots .cdot.on{opacity:1;background:var(--late-soft);color:var(--late);font-size:11px;font-weight:800;box-shadow:inset 0 0 0 1.5px var(--late)}
+.thbox{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0;padding:12px 14px;border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow)}
+.thl{font-weight:600}
+.thseg{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--sunk)}
+.thseg button{height:38px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:14px;font-weight:600}
+.thseg button[aria-checked="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+:root{--figop:.07}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--figop:.075}}
+:root[data-theme="dark"]{--figop:.075}
 </style>
 
 <div class="app">
@@ -5537,6 +5551,9 @@ function viewDaha(){
     row("🦉","Mentor notları",mentorOpen().length||null,function(){goTab("mentor")}),
     row("🔍","Ara",null,function(){goTab("ara");setTimeout(function(){var q=$("q");if(q)q.focus()},50)})
   ])];
+  var tm=window.plTheme?window.plTheme():"auto";
+  var seg=h("div",{class:"thseg",role:"radiogroup","aria-label":"Görünüm"},[["auto","Otomatik"],["light","☀ Gündüz"],["dark","☾ Gece"]].map(function(o){return h("button",{type:"button",role:"radio","aria-checked":tm===o[0]?"true":"false",text:o[1],onclick:function(){if(window.plTheme)window.plTheme(o[0]);render()}})}));
+  out.push(h("div",{class:"thbox"},[h("span",{class:"thl",text:"Görünüm"}),seg]));
   out.push(h("p",{class:"dmotto"},["The gods envy us. They envy us because we’re mortal, because any moment might be our last. Everything’s more beautiful because we’re doomed. You will never be lovelier than you are now. We will never be here again.",h("small",{text:"Achilles · Troy (2004)"})]));
   return out;
 }
