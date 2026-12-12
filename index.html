@@ -183,6 +183,33 @@ window.claude={use:function(name){
   if(name==="permissions")return Promise.resolve(perm);
   return Promise.resolve(null);
 }};
+function importPanel(){
+  if(location.hash!=="#ice-aktar"||document.getElementById("imp-box"))return;
+  getDb().then(function(){
+    css();
+    var b=document.createElement("div");b.id="imp-box";
+    b.style.cssText="position:fixed;inset:0;z-index:99998;background:#f6f4ef;color:#1f2328;padding:20px;overflow:auto;font:15px/1.5 -apple-system,BlinkMacSystemFont,sans-serif";
+    b.innerHTML='<h2 style="margin:0 0 8px">İçe aktar</h2><p class="st">Dışa aktarılan metni aşağıya yapıştır ve Aktar\'a bas.</p><textarea style="width:100%;height:40vh;font:12px monospace;box-sizing:border-box"></textarea><div><button type="button" class="go" style="font-size:17px;padding:12px 20px;margin:10px 10px 0 0">Aktar</button><button type="button" class="cl" style="font-size:17px;padding:12px 20px">Kapat</button></div>';
+    document.body.appendChild(b);
+    var st=b.querySelector(".st"),ta=b.querySelector("textarea");
+    b.querySelector(".cl").onclick=function(){b.remove();try{history.replaceState(null,"",location.pathname)}catch(e){}};
+    b.querySelector(".go").onclick=function(){
+      var j;try{j=JSON.parse(ta.value)}catch(e){st.textContent="Metin okunamadı: tamamı kopyalanmamış olabilir.";return}
+      if(!j||!j.docs){st.textContent="Bu, dışa aktarma metni değil.";return}
+      var rows=Object.keys(j.docs).filter(function(p){return /^[^\/]+\/[^\/]+$/.test(p)}).map(function(p){return {path:p,data:j.docs[p],deleted:false,updated_by:"aktarim"}});
+      var i=0,n=rows.length,step=100;
+      function next(){
+        if(i>=n){st.textContent=n+" kayıt aktarıldı. Yenileniyor…";return loadAll().then(function(){st.textContent=n+" kayıt aktarıldı. Kapat'a basabilirsin."})}
+        var part=rows.slice(i,i+step);
+        st.textContent="Aktarılıyor: "+i+" / "+n;
+        return api("/rest/v1/docs?on_conflict=path",{method:"POST",prefer:"resolution=merge-duplicates,return=minimal",body:part}).then(function(){i+=part.length;return next()});
+      }
+      next().catch(function(e){st.textContent="Durdu ("+i+" / "+n+"): "+(e&&e.message||"hata")+". Aktar'a yeniden basabilirsin; aynı kayıtlar iki kez yazılmaz."});
+    };
+  });
+}
+window.addEventListener("hashchange",importPanel);
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",importPanel);else setTimeout(importPanel,0);
 window.__plSync={cache:cache,poll:poll,count:function(){return Object.keys(cache).length}};
 })();
 </script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
