@@ -280,7 +280,7 @@ function importPanel(){
 window.addEventListener("hashchange",importPanel);
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",importPanel);else setTimeout(importPanel,0);
 if("serviceWorker" in navigator&&location.protocol==="https:"){try{navigator.serviceWorker.register("sw.js")}catch(e){}}
-var VER="2026-12-13b";
+var VER="2026-12-13c";
 function syncBtn(){
   if(document.getElementById("pl-sync"))return;
   var sb=document.getElementById("searchBtn");
@@ -4119,20 +4119,105 @@ function mselPaint(){
   },true);
 })();
 function vDay(){return st.vday&&st.vday!==today()?st.vday:null}
-function dayNav(){
-  var t=today(),vd=vDay(),cur=vd||t,inp=h("input",{class:"datein",type:"date",value:cur,"aria-label":"Gün seç",onchange:function(){if(inp.value){st.vday=inp.value===t?null:inp.value;st.open=null;render();toView()}}});
-  function go(n){var x=addDays(cur,n);st.vday=x===t?null:x;st.open=null;render()}
-  var lab=vd?(vd<t?"Geçmiş gün · ":"İleri gün · ")+GUN[pd(vd).getDay()]+" "+fmt(vd):"Başka bir güne git";
-  var bar=h("div",{class:"daynav"},[h("button",{class:"act",type:"button","aria-label":"Önceki gün",text:"‹",onclick:function(){go(-1)}}),h("span",{class:"daynavt",text:lab}),inp,h("button",{class:"act",type:"button","aria-label":"Sonraki gün",text:"›",onclick:function(){go(1)}}),vd?h("button",{class:"act go",type:"button",text:"Bugüne dön",onclick:function(){st.vday=null;st.open=null;render();toView()}}):null]);
-  bar.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px";
-  bar.children[1].style.cssText="order:-1;flex:1 0 100%;min-width:0;font-weight:600"+(vd?";color:var(--accent)":";opacity:.7");
-  inp.style.cssText="flex:1 1 auto;min-width:0;max-width:170px";
-  return bar;
+function isoWk(s){var d=pd(s);d.setDate(d.getDate()+3-((d.getDay()+6)%7));var y=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-y)/864e5-3+((y.getDay()+6)%7))/7)}
+function setVday(x){st.vday=x===today()?null:x;st.open=null;if(st.tab!=="bugun"){st.tab="bugun"}render();toView()}
+function calCss(){
+  if(document.getElementById("cal-css"))return;
+  var s=document.createElement("style");s.id="cal-css";
+  s.textContent="#dayDate{cursor:pointer;-webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center;gap:8px}#dayDate .cv{font-size:.5em;opacity:.55;transform:translateY(2px)}#dayDate:active{opacity:.7}"+
+  ".calscrim{position:fixed;inset:0;background:rgba(10,8,30,.38);z-index:40}"+
+  ".calsheet{position:fixed;left:0;right:0;bottom:0;z-index:41;margin:0 auto;max-width:460px;background:var(--surface);color:var(--ink);border-radius:20px 20px 0 0;padding:14px max(14px,env(safe-area-inset-left,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-right,0px));box-shadow:0 -8px 30px rgba(0,0,0,.25);max-height:92vh;overflow:auto}"+
+  "@media (min-width:700px){.calsheet{bottom:auto;top:50%;transform:translateY(-50%);border-radius:20px}}"+
+  ".calh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}.calh b{font-size:19px;font-weight:700}"+
+  ".calnb{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:22px;line-height:1}"+
+  ".calg{display:grid;grid-template-columns:34px repeat(7,1fr);gap:3px}"+
+  ".calg .calwd{font-size:12px;font-weight:600;color:var(--muted);text-align:center;padding:2px 0 4px}.calg .calwd.calwe{color:var(--c2)}"+
+  ".calg .calwk{font-size:11px;color:var(--muted);display:flex;align-items:center;justify-content:center;border-radius:10px 0 0 10px}"+
+  ""+
+  ".calcd{position:relative;min-height:48px;border:0;border-radius:12px;background:transparent;color:var(--ink);font-size:17px;font-weight:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 0}"+
+  ".calcd.calout{opacity:.35}.calcd.calwe{color:var(--c2)}"+
+  ".calcd.caltw,.calwk.caltw{background:var(--accent-soft)}"+
+  ".calcd.caltd{box-shadow:inset 0 0 0 2px var(--accent);font-weight:700}"+
+  ".calcd.calsel{background:var(--accent);color:var(--accent-ink);font-weight:700}"+
+  ".calcd .caldots{display:flex;gap:3px;height:6px}.calcd .caldots i{width:6px;height:6px;border-radius:50%;background:var(--accent)}.calcd .caldots i.l{background:var(--late)}.calcd .caldots i.t{border-radius:1px;transform:rotate(45deg);background:var(--c2)}"+
+  ".calcd.calsel .caldots i{box-shadow:0 0 0 1.5px var(--accent-ink)}"+
+  ".calleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin:10px 2px 0}.calleg span{display:inline-flex;align-items:center;gap:5px}.calleg i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block}.calleg i.l{background:var(--late)}.calleg i.t{border-radius:1px;transform:rotate(45deg);background:var(--c2)}"+
+  ".calft{display:flex;gap:8px;margin-top:12px}.calft button{flex:1;height:46px;border-radius:12px;font-size:16px;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--ink)}.calft .go{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}"+
+  ".vdbar{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:8px 10px;border-radius:14px;background:var(--accent-soft)}.vdbar .t{flex:1;min-width:0;font-weight:600;color:var(--accent)}.vdbar button{height:40px;min-width:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px;font-weight:600}";
+  document.head.appendChild(s);
 }
+function calOpen(){
+  calCss();
+  if(document.querySelector(".calsheet"))return;
+  var t=today(),cur=vDay()||t,mo=cur.slice(0,7);
+  var sc=h("div",{class:"calscrim"}),sh=h("div",{class:"calsheet",role:"dialog","aria-label":"Gün seç"});
+  function close(){sc.remove();sh.remove()}
+  sc.addEventListener("click",close);
+  function marks(){
+    var m={};
+    tasks.forEach(function(x){
+      if(!x.due||x.cancelled)return;
+      var e=m[x.due]||(m[x.due]={o:0,t:0});
+      if(x.kind==="term"||(typeof isDl==="function"&&isDl(x)&&!x.done))e.t++;
+      else if(!x.done)e.o++;
+    });
+    return m;
+  }
+  var M=marks();
+  function draw(){
+    sh.textContent="";
+    var y=+mo.slice(0,4),mn=+mo.slice(5,7)-1,first=ds(new Date(y,mn,1)),start=monday(first),tw=monday(t);
+    var prev=ds(new Date(y,mn-1,1)).slice(0,7),next=ds(new Date(y,mn+1,1)).slice(0,7);
+    sh.appendChild(h("div",{class:"calh"},[
+      h("button",{class:"calnb",type:"button","aria-label":"Önceki ay",text:"‹",onclick:function(){mo=prev;draw()}}),
+      h("b",{text:AY[mn]+" "+y}),
+      h("button",{class:"calnb",type:"button","aria-label":"Sonraki ay",text:"›",onclick:function(){mo=next;draw()}})
+    ]));
+    var g=h("div",{class:"calg"});
+    g.appendChild(h("span",{class:"calwd",text:"Hf"}));
+    ["Pt","Sa","Ça","Pe","Cu","Ct","Pz"].forEach(function(n,i){g.appendChild(h("span",{class:"calwd"+(i>4?" calwe":""),text:n}))});
+    for(var w=0;w<6;w++){
+      var ws=addDays(start,7*w);
+      if(w===5&&ws.slice(0,7)!==mo)break;
+      var thisW=ws===tw;
+      g.appendChild(h("span",{class:"calwk"+(thisW?" caltw":""),text:String(isoWk(ws))}));
+      for(var i=0;i<7;i++){
+        (function(d,i){
+          var e=M[d],dots=[];
+          if(e&&e.o)dots.push(h("i",{class:d<t?"l":""}));
+          if(e&&e.t)dots.push(h("i",{class:"t"}));
+          var lbl=GUN[pd(d).getDay()]+" "+fmt(d)+(e&&e.o?", "+e.o+(d<t?" kalan iş":" iş"):"")+(e&&e.t?", son tarih":"");
+          var c=h("button",{class:"calcd"+(d.slice(0,7)!==mo?" calout":"")+(i>4?" calwe":"")+(thisW?" caltw":"")+(d===t?" caltd":"")+(d===cur?" calsel":""),type:"button","aria-label":lbl,onclick:function(){close();setVday(d)}},[h("span",{text:String(+d.slice(8))}),h("span",{class:"caldots"},dots)]);
+          g.appendChild(c);
+        })(addDays(ws,i),i);
+      }
+    }
+    sh.appendChild(g);
+    sh.appendChild(h("div",{class:"calleg"},[h("span",{},[h("i",{class:"l"}),"yapılmamış kalan"]),h("span",{},[h("i"),"planlı iş"]),h("span",{},[h("i",{class:"t"}),"son tarih / teslim"])]));
+    sh.appendChild(h("div",{class:"calft"},[
+      h("button",{type:"button",text:"Kapat",onclick:close}),
+      h("button",{class:"go",type:"button",text:"Bugün",onclick:function(){close();setVday(t)}})
+    ]));
+  }
+  draw();
+  document.body.appendChild(sc);document.body.appendChild(sh);
+}
+function dayNav(){
+  var vd=vDay();if(!vd)return null;calCss();
+  var t=today();
+  function go(n){setVday(addDays(vd,n))}
+  return h("div",{class:"vdbar"},[
+    h("button",{type:"button","aria-label":"Önceki gün",text:"‹",onclick:function(){go(-1)}}),
+    h("span",{class:"t",text:(vd<t?"Geçmiş gün":"İleri gün")+" · "+diffTxt(vd,t)}),
+    h("button",{type:"button","aria-label":"Sonraki gün",text:"›",onclick:function(){go(1)}}),
+    h("button",{type:"button",text:"Bugüne dön",onclick:function(){setVday(t)}})
+  ]);
+}
+function diffTxt(a,b){var n=Math.round((pd(a)-pd(b))/864e5);return n<0?(-n)+" gün önce":n+" gün sonra"}
 function viewBugun(){
   var vd=vDay(),v=vd?viewBugunList(vd):st.single?viewSingle():viewBugunList();
-  v.unshift(dayNav());
   v.unshift(bulkBox());
+  var dn=dayNav();if(dn)v.unshift(dn);
   return v;
 }
 function viewBugunList(day){
@@ -4931,7 +5016,7 @@ function header(){
   readsBar();smokeBar();cntBar();wstBar();fcsBar();dl2Bar();
   var vd0=st.tab==="bugun"?vDay():null,d=pd(vd0||today());
   $("dayName").textContent=GUN[d.getDay()]+(vd0?" · "+(vd0<today()?"geçmiş gün":"ileri gün"):lateNight()?" · gece (gün "+pad(DAYCUT)+":00'te döner)":"");
-  $("dayDate").textContent=d.getDate()+" "+AY[d.getMonth()];
+  var dd=$("dayDate");dd.textContent=d.getDate()+" "+AY[d.getMonth()];dd.appendChild(h("span",{class:"cv","aria-hidden":"true",text:"▾"}));if(!dd.getAttribute("data-cal")){calCss();dd.setAttribute("data-cal","1");dd.setAttribute("role","button");dd.setAttribute("tabindex","0");dd.setAttribute("aria-label","Gün seç");dd.addEventListener("click",calOpen);dd.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();calOpen()}})}
   var td=vd0?dueOn(vd0):st.single&&st.tab==="bugun"?coreOf(today()):dueOn(today()),dn=td.filter(function(x){return x.done}).length,pr=$("progress");
   pr.textContent="";
   if(td.length){
