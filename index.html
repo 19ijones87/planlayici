@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Planlayıcı">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Planlayıcı · deneme</title>
+<style>
+:root{--bg:#f6f4ef;--fg:#1f2328;--muted:#66707a;--card:#fff;--line:#ddd8cc;--ok:#1f7a4d;--bad:#b3261e;--acc:#2d5b8a}
+@media (prefers-color-scheme:dark){:root{--bg:#16181b;--fg:#e8e6e1;--muted:#9aa3ad;--card:#202328;--line:#343840;--ok:#5cc28f;--bad:#f2867d;--acc:#8ab4e0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 32px max(16px,env(safe-area-inset-left))}
+h1{font-size:22px;margin:4px 0 4px}
+p.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+input{width:100%;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+button{font-size:17px;padding:13px 16px;border-radius:12px;border:0;background:var(--acc);color:#fff;width:100%;margin-top:12px;font-weight:600}
+button.sec{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+.row{display:flex;gap:10px}.row button{flex:1}
+.st{font-size:14px;margin-top:10px;white-space:pre-wrap;word-break:break-word}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+pre{font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;margin:10px 0 0}
+.hid{display:none}
+</style>
+</head>
+<body>
+<h1>Planlayıcı · Aşama 0</h1>
+<p class="sub">Bu sayfa yalnız bir deneme: telefon giriş yapabiliyor mu, veritabanından okuyup yazabiliyor mu.</p>
+
+<div class="card" id="c1">
+<h2>1 · Bağlantı</h2>
+<label for="url">Project URL</label>
+<input id="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://xxxx.supabase.co">
+<label for="key">Publishable (anon) key</label>
+<input id="key" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="sb_publishable_… ya da eyJ…">
+<button id="saveConn">Kaydet</button>
+<div class="st" id="s1"></div>
+</div>
+
+<div class="card" id="c2">
+<h2>2 · Giriş</h2>
+<label for="email">E-posta</label>
+<input id="email" type="email" autocapitalize="off" autocorrect="off">
+<label for="pw">Şifre</label>
+<input id="pw" type="password">
+<button id="login">Giriş yap</button>
+<div class="st" id="s2"></div>
+</div>
+
+<div class="card" id="c3">
+<h2>3 · Deneme</h2>
+<div class="row"><button id="write">Yaz</button><button id="read" class="sec">Oku</button></div>
+<div class="st" id="s3"></div>
+<pre id="out" class="hid"></pre>
+</div>
+
+<div class="card">
+<h2>Durum</h2>
+<div class="st" id="env"></div>
+<button id="logout" class="sec">Çıkış yap ve bilgileri sil</button>
+</div>
+
+<script>
+(function(){
+var LS="planlayici.";
+function get(k){try{return localStorage.getItem(LS+k)}catch(e){return null}}
+function set(k,v){try{if(v==null)localStorage.removeItem(LS+k);else localStorage.setItem(LS+k,v)}catch(e){}}
+function $(id){return document.getElementById(id)}
+function say(id,txt,cls){var el=$(id);el.textContent=txt;el.className="st"+(cls?" "+cls:"")}
+function base(){return (get("url")||"").replace(/\/+$/,"")}
+function key(){return get("key")||""}
+function session(){try{return JSON.parse(get("session")||"null")}catch(e){return null}}
+
+function errText(r,body){
+  var m=body&&(body.msg||body.message||body.error_description||body.error)||"";
+  if(r.status===400&&/Invalid login/i.test(m))return "E-posta ya da şifre yanlış.";
+  if(r.status===401)return "Yetki yok (401). Oturum düşmüş olabilir ya da anahtar yanlış. "+m;
+  if(r.status===403)return "İzin yok (403). Tablonun izinleri (SQL'deki policy ve grant satırları) eksik olabilir. "+m;
+  if(r.status===404)return "Bulunamadı (404). Project URL yanlış ya da 'docs' tablosu yok. "+m;
+  return "Hata "+r.status+": "+m;
+}
+
+function call(path,opts){
+  opts=opts||{};
+  var h={"apikey":key(),"Content-Type":"application/json"};
+  var s=session();
+  if(opts.auth&&s)h["Authorization"]="Bearer "+s.access_token;
+  if(opts.headers)for(var k in opts.headers)h[k]=opts.headers[k];
+  return fetch(base()+path,{method:opts.method||"GET",headers:h,body:opts.body?JSON.stringify(opts.body):undefined})
+    .then(function(r){return r.text().then(function(t){var b=null;try{b=t?JSON.parse(t):null}catch(e){b={message:t}}return {r:r,b:b}})});
+}
+
+function storeSession(b){
+  var s={access_token:b.access_token,refresh_token:b.refresh_token,expires_at:b.expires_at||Math.floor(Date.now()/1000)+(b.expires_in||3600),email:b.user&&b.user.email};
+  set("session",JSON.stringify(s));return s;
+}
+
+function refreshIfNeeded(){
+  var s=session();
+  if(!s)return Promise.reject(new Error("Önce giriş yap."));
+  if(s.expires_at-60>Date.now()/1000)return Promise.resolve(s);
+  return call("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:{refresh_token:s.refresh_token}})
+    .then(function(x){if(!x.r.ok)throw new Error(errText(x.r,x.b));return storeSession(x.b)});
+}
+
+function env(){
+  var s=session();
+  var standalone=window.navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
+  var lines=[
+    "Açılış: "+(standalone?"ana ekrandan (uygulama gibi)":"tarayıcıdan"),
+    "Bağlantı: "+(base()?"kayıtlı":"yok"),
+    "Oturum: "+(s?("açık ("+(s.email||"")+"), bitiş "+new Date(s.expires_at*1000).toLocaleTimeString("tr-TR")):"yok"),
+    "Cihaz: "+navigator.userAgent
+  ];
+  say("env",lines.join("\n"));
+}
+
+$("url").value=get("url")||"";
+$("key").value=get("key")||"";
+if(session())say("s2","Oturum açık.","ok");
+env();
+
+$("saveConn").onclick=function(){
+  var u=$("url").value.trim(),k=$("key").value.trim();
+  if(!/^https:\/\/.+/.test(u)||!k){say("s1","URL https:// ile başlamalı ve anahtar boş olmamalı.","bad");return}
+  set("url",u);set("key",k);say("s1","Kaydedildi.","ok");env();
+};
+
+$("login").onclick=function(){
+  if(!base()||!key()){say("s2","Önce 1. adımı kaydet.","bad");return}
+  say("s2","Giriş yapılıyor…");
+  call("/auth/v1/token?grant_type=password",{method:"POST",body:{email:$("email").value.trim(),password:$("pw").value}})
+    .then(function(x){
+      if(!x.r.ok){say("s2",errText(x.r,x.b),"bad");return}
+      storeSession(x.b);$("pw").value="";say("s2","Giriş başarılı.","ok");env();
+    }).catch(function(e){say("s2","Ağ hatası: "+e.message,"bad")});
+};
+
+$("write").onclick=function(){
+  say("s3","Yazılıyor…");
+  refreshIfNeeded().then(function(){
+    var row={path:"deneme/telefon",data:{at:new Date().toISOString(),cihaz:navigator.userAgent,not:"Aşama 0 yazma denemesi"},updated_at:new Date().toISOString(),updated_by:"telefon"};
+    return call("/rest/v1/docs?on_conflict=path",{method:"POST",auth:true,body:[row],headers:{"Prefer":"resolution=merge-duplicates,return=representation"}});
+  }).then(function(x){
+    if(!x.r.ok){say("s3",errText(x.r,x.b),"bad");return}
+    say("s3","Yazma başarılı. Şimdi 'Oku'ya bas.","ok");
+  }).catch(function(e){say("s3",e.message,"bad")});
+};
+
+$("read").onclick=function(){
+  say("s3","Okunuyor…");
+  refreshIfNeeded().then(function(){
+    return call("/rest/v1/docs?select=path,data,version,updated_at,updated_by&order=updated_at.desc&limit=5",{auth:true});
+  }).then(function(x){
+    if(!x.r.ok){say("s3",errText(x.r,x.b),"bad");return}
+    var n=(x.b||[]).length;
+    say("s3",n?("Okuma başarılı: "+n+" satır."):"Okuma çalıştı ama tablo boş. Önce 'Yaz'a bas.",n?"ok":"");
+    var o=$("out");o.textContent=JSON.stringify(x.b,null,2);o.className="";
+  }).catch(function(e){say("s3",e.message,"bad")});
+};
+
+$("logout").onclick=function(){
+  set("session",null);set("url",null);set("key",null);
+  $("url").value="";$("key").value="";say("s2","");say("s1","");say("s3","");$("out").className="hid";env();
+};
+})();
+</script>
+</body>
+</html>
