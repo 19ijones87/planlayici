@@ -280,7 +280,7 @@ function importPanel(){
 window.addEventListener("hashchange",importPanel);
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",importPanel);else setTimeout(importPanel,0);
 if("serviceWorker" in navigator&&location.protocol==="https:"){try{navigator.serviceWorker.register("sw.js")}catch(e){}}
-var VER="2026-12-13a";
+var VER="2026-12-13b";
 function syncBtn(){
   if(document.getElementById("pl-sync"))return;
   var sb=document.getElementById("searchBtn");
@@ -4118,30 +4118,42 @@ function mselPaint(){
     msel={};mlast=null;mselPaint();
   },true);
 })();
+function vDay(){return st.vday&&st.vday!==today()?st.vday:null}
+function dayNav(){
+  var t=today(),vd=vDay(),cur=vd||t,inp=h("input",{class:"datein",type:"date",value:cur,"aria-label":"Gün seç",onchange:function(){if(inp.value){st.vday=inp.value===t?null:inp.value;st.open=null;render();toView()}}});
+  function go(n){var x=addDays(cur,n);st.vday=x===t?null:x;st.open=null;render()}
+  var lab=vd?(vd<t?"Geçmiş gün · ":"İleri gün · ")+GUN[pd(vd).getDay()]+" "+fmt(vd):"Başka bir güne git";
+  var bar=h("div",{class:"daynav"},[h("button",{class:"act",type:"button","aria-label":"Önceki gün",text:"‹",onclick:function(){go(-1)}}),h("span",{class:"daynavt",text:lab}),inp,h("button",{class:"act",type:"button","aria-label":"Sonraki gün",text:"›",onclick:function(){go(1)}}),vd?h("button",{class:"act go",type:"button",text:"Bugüne dön",onclick:function(){st.vday=null;st.open=null;render();toView()}}):null]);
+  bar.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px";
+  bar.children[1].style.cssText="order:-1;flex:1 0 100%;min-width:0;font-weight:600"+(vd?";color:var(--accent)":";opacity:.7");
+  inp.style.cssText="flex:1 1 auto;min-width:0;max-width:170px";
+  return bar;
+}
 function viewBugun(){
-  var v=st.single?viewSingle():viewBugunList();
+  var vd=vDay(),v=vd?viewBugunList(vd):st.single?viewSingle():viewBugunList();
+  v.unshift(dayNav());
   v.unshift(bulkBox());
   return v;
 }
-function viewBugunList(){
-  var t=today(),out=[],ro={sticky:true,after:function(){toEl("#view")}},cats=focCats(t),rail=railBox(cats,t,ro);
+function viewBugunList(day){
+  var t=day||today(),isT=t===today(),out=[],ro={sticky:true,after:function(){toEl("#view")}},cats=focCats(t),rail=railBox(cats,t,ro);
   if(focOn(t)){
     var fv=viewFocus(t,cats);
     if(fv)return [h("div",{class:"onetop"},[singleToggle()]),rail].concat(fv);
     st.focus=null;rail=railBox(cats,t,ro);
   }
-  out.push(h("div",{class:"onetop"},[singleToggle(),h("span",{class:"onecount",text:coreOf(t).length+" çekirdek · "+tailOf(t).length+" kuyruk"})]));
+  out.push(h("div",{class:"onetop"},[isT?singleToggle():null,h("span",{class:"onecount",text:isT?coreOf(t).length+" çekirdek · "+tailOf(t).length+" kuyruk":dueOn(t).filter(function(x){return !x.done}).length+" açık · "+dueOn(t).filter(function(x){return x.done}).length+" bitti"})]));
   var ds=dueStrip(t);
   if(ds)out.push(ds);
   var dlb=dlBox(t);
   if(dlb)out.push(dlb);
   if(rail)out.push(rail);
   var td=dueOn(t),ev=evList(eventsOn(t)),cl=clsCards(classesOn(t)),pl=prepLines(),gl=gapLines(),rr=routineRow(t);
-  if(td.length)out.push(sec("Günün listesi","now",loadSpan(td),h("div",{class:"stack"},[ev,loadLine(td),dayList(t,{cmt:true})])));
-  else if(ev)out.push(sec("Bugün","now",null,ev));
-  else out.push(h("p",{class:"empty",text:"Bugün için iş yok. Yukarıdan ekle ya da Kutu'dan bir işi bugüne al."}));
+  if(td.length)out.push(sec("Günün listesi","now",loadSpan(td),h("div",{class:"stack"},[ev,loadLine(td),dayList(t,isT?{cmt:true}:{cmt:true,day:t})])));
+  else if(ev)out.push(sec(isT?"Bugün":fmt(t),"now",null,ev));
+  else out.push(h("p",{class:"empty",text:isT?"Bugün için iş yok. Yukarıdan ekle ya da Kutu'dan bir işi bugüne al.":"Bu güne atanmış iş yok."}));
   var lateN=lateTasks(t).length;
-  var cb1=carryBox(t);if(cb1)out.push(cb1);
+  var cb1=isT?carryBox(t):null;if(cb1)out.push(cb1);
   if(cl||pl)out.push(sec("Dersler",null,cl?classesOn(t).length+" ders":"bugün ders yok",h("div",{class:"stack"},[cl,pl])));
   if(gl)out.push(foldSec(sec("Geride kalan konular","late",gl.children.length+" konu",gl),"gaps"));
   var spb=sporBox(t);
@@ -4917,10 +4929,10 @@ function staleLines(){
 }
 function header(){
   readsBar();smokeBar();cntBar();wstBar();fcsBar();dl2Bar();
-  var d=pd(today());
-  $("dayName").textContent=GUN[d.getDay()]+(lateNight()?" · gece (gün "+pad(DAYCUT)+":00'te döner)":"");
+  var vd0=st.tab==="bugun"?vDay():null,d=pd(vd0||today());
+  $("dayName").textContent=GUN[d.getDay()]+(vd0?" · "+(vd0<today()?"geçmiş gün":"ileri gün"):lateNight()?" · gece (gün "+pad(DAYCUT)+":00'te döner)":"");
   $("dayDate").textContent=d.getDate()+" "+AY[d.getMonth()];
-  var td=st.single&&st.tab==="bugun"?coreOf(today()):dueOn(today()),dn=td.filter(function(x){return x.done}).length,pr=$("progress");
+  var td=vd0?dueOn(vd0):st.single&&st.tab==="bugun"?coreOf(today()):dueOn(today()),dn=td.filter(function(x){return x.done}).length,pr=$("progress");
   pr.textContent="";
   if(td.length){
     var C=2*Math.PI*17,ring=h("span",{class:"ring"});
@@ -4989,7 +5001,7 @@ function render(fromData){
   if(Math.abs((window.scrollY||document.documentElement.scrollTop||0)-sy)>1)window.scrollTo(0,sy);
 }
 
-function goTab(k){st.tab=k;st.open=null;st.dest=destFor(k);if(k==="ay")$("addDate").value=st.sel;if(k==="donem")$("addDate").value="";try{localStorage.setItem("plan.tab",k)}catch(e){}render();preview();toView()}
+function goTab(k){if(k!=="bugun")st.vday=null;st.tab=k;st.open=null;st.dest=destFor(k);if(k==="ay")$("addDate").value=st.sel;if(k==="donem")$("addDate").value="";try{localStorage.setItem("plan.tab",k)}catch(e){}render();preview();toView()}
 function navSync(){
   var cur=HOBI.indexOf(st.tab)>=0?"hobi":DAHA.indexOf(st.tab)>=0?"daha":st.tab==="isler"?"isler":st.tab==="hafta"?"hafta":"bugun";
   var t=today(),late=tasks.filter(function(x){return !x.done&&x.due&&x.due<t}).length;
@@ -5029,7 +5041,7 @@ function viewDaha(){
   out.push(h("p",{class:"dmotto"},["The gods envy us. They envy us because we’re mortal, because any moment might be our last. Everything’s more beautiful because we’re doomed. You will never be lovelier than you are now. We will never be here again.",h("small",{text:"Achilles · Troy (2004)"})]));
   return out;
 }
-$("bnav").addEventListener("click",function(ev){var b=ev.target.closest(".bn");if(!b)return;var k=b.getAttribute("data-go");st.from=null;if(k==="bugun"&&st.tab==="bugun"){scrollToY(0);return}goTab(k)});
+$("bnav").addEventListener("click",function(ev){var b=ev.target.closest(".bn");if(!b)return;var k=b.getAttribute("data-go");st.from=null;if(k==="bugun"&&st.tab==="bugun"){if(st.vday){st.vday=null;st.open=null;render()}scrollToY(0);return}goTab(k)});
 (function(){
   var f=$("fab"),K="fabPos",dn=null,moved=false;
   function clamp(x,y){var w=f.offsetWidth||56,hh=f.offsetHeight||56,nav=$("bnav"),nh=nav?nav.offsetHeight:0;return [Math.max(8,Math.min(window.innerWidth-w-8,x)),Math.max(8,Math.min(window.innerHeight-nh-hh-8,y))]}
